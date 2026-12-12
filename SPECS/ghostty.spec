@@ -65,9 +65,6 @@ Version:        1.4.0
 Release:        %autorelease
 Summary:        A fast, feature-rich, and cross-platform terminal emulator in Zig
 
-%global app_version %{version}
-
-# Expand the application version before the lib subpackage sets its version.
 %global build_flags %{shrink:
    -fsys=simdutf \
    -Dgtk-wayland=true \
@@ -169,8 +166,6 @@ BuildRequires:  pandoc
 BuildRequires:  minisign
 # Compile gtk blueprints for UI
 BuildRequires:  blueprint-compiler
-# Fix the static archive produced by Zig when system libraries are enabled
-BuildRequires:  binutils
 # Compiling locale files
 BuildRequires:  gettext
 BuildRequires:  zig-rpm-macros
@@ -237,28 +232,6 @@ Provides:       bundled(ghostty-gobject) = 0.3.2
 Provides:       bundled(zig-wayland) = 0~git%{zig_wayland_commit}
 
 %description %{project_description}
-
-%package lib
-Summary:       Shared library for %{name}
-# Doesn't have a versioned release upstream yet
-Version:       0.0.0
-%global lib_version %{version}
-# A subpackage Version also changes the global macro. Restore the application
-# version for the remaining dependencies, build steps, and changelog.
-%global version %{app_version}
-
-%description lib
-Shared library for %{name} to enable embedding terminal 
-functionality into other applications
-
-%package devel
-Summary:       Development files for %{name}
-
-Requires:     %{name}-lib%{?isa} = %{lib_version}-%{release}
-
-%description devel
-Library headers for %{name} to enable embedding terminal 
-functionality into other applications
 
 %package terminfo
 Summary:       Terminfo for ghostty terminal
@@ -332,22 +305,14 @@ mv build.zig.zon.rpm-original build.zig.zon
 install -Dpm0644 %{SOURCE35} \
     %{buildroot}%{_licensedir}/%{name}-nautilus/GPL-2.0-or-later.txt
 
-# Zig's archive combiner includes the dynamically linked system simdutf object
-# in the static archive. Keep simdutf external as declared by the pkg-config
-# metadata and leave only relocatable objects in the archive.
-ar d %{buildroot}%{_libdir}/lib%{name}-vt.a libsimdutf.so
-ranlib %{buildroot}%{_libdir}/lib%{name}-vt.a
+# libghostty-vt is packaged separately from its own upstream releases.
+# The ghostty executable does not link to it.
+rm -r %{buildroot}%{_includedir}/%{name}
+rm %{buildroot}%{_libdir}/lib%{name}-vt.{a,so,so.*}
+rm %{buildroot}%{_datadir}/pkgconfig/lib%{name}-vt{,-static}.pc
+rmdir %{buildroot}%{_datadir}/pkgconfig
 
-# These describe architecture-specific libraries, so install them in libdir.
-# Remove DESTDIR from the generated prefix and use the multilib library path.
-install -d %{buildroot}%{_libdir}/pkgconfig
-mv %{buildroot}%{_datadir}/pkgconfig/lib%{name}-vt{,-static}.pc \
-    %{buildroot}%{_libdir}/pkgconfig/
-sed -i -e 's|^prefix=.*$|prefix=%{_prefix}|' \
-    -e 's|^libdir=${prefix}/lib$|libdir=%{_libdir}|' \
-    %{buildroot}%{_libdir}/pkgconfig/lib%{name}-vt{,-static}.pc
-
-%fdupes %{buildroot}/${_datadir}
+%fdupes %{buildroot}%{_datadir}
 %find_lang %{project_id}
 
 # remove unused files
@@ -394,20 +359,6 @@ desktop-file-validate %{buildroot}/%{_datadir}/applications/%{project_id}.deskto
 
 %docdir %{_datadir}/%{name}/doc
 %doc README.md
-
-%files lib
-%license LICENSE
-%{_libdir}/lib%{name}-vt.so.0{,.*}
-
-%files devel
-%license LICENSE
-%{_includedir}/%{name}/vt.h
-%{_includedir}/%{name}/vt/{allocator,build_info,color,color_scheme,device,focus,formatter,grid_ref,grid_ref_tracked,io,key,kitty_graphics,modes,mouse,osc,paste,point,render,screen,search,selection,sgr,size_report,snapshot,style,sys,terminal,types,unicode,wasm}.h
-%{_includedir}/%{name}/vt/key/{encoder,event}.h
-%{_includedir}/%{name}/vt/mouse/{encoder,event}.h
-%{_libdir}/lib%{name}-vt.so
-%{_libdir}/lib%{name}-vt.a
-%{_libdir}/pkgconfig/lib%{name}-vt{,-static}.pc
 
 %files terminfo
 %license LICENSE
